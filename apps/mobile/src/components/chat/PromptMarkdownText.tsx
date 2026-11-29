@@ -10,6 +10,8 @@ import { EnrichedMarkdownText, type MarkdownStyle } from "react-native-enriched-
 import { Fonts } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 
+import { withMarkdownTheme } from "./markdown-theme";
+
 export const PromptMarkdownText = memo(function PromptMarkdownText({
   color,
   fontSize = 14,
@@ -34,25 +36,25 @@ export const PromptMarkdownText = memo(function PromptMarkdownText({
     [markdown, skills],
   );
   const style = useMemo<MarkdownStyle>(
-    () => ({
-      ...markdownStyle,
-      link: {
-        color: theme.link,
-        fontFamily: Fonts.sansSemiBold,
-        underline: false,
-        ...markdownStyle?.link,
-      },
-      paragraph: {
-        color,
-        fontFamily: Fonts.sans,
-        fontSize,
-        lineHeight,
-        marginBottom: 0,
-        marginTop: 0,
-        ...markdownStyle?.paragraph,
-      },
-    }),
-    [color, fontSize, lineHeight, markdownStyle, theme.link],
+    () =>
+      withMarkdownTheme(theme, {
+        ...markdownStyle,
+        link: {
+          fontFamily: Fonts.sansSemiBold,
+          underline: false,
+          ...markdownStyle?.link,
+        },
+        paragraph: {
+          color,
+          fontFamily: Fonts.sans,
+          fontSize,
+          lineHeight,
+          marginBottom: 0,
+          marginTop: 0,
+          ...markdownStyle?.paragraph,
+        },
+      }),
+    [color, fontSize, lineHeight, markdownStyle, theme],
   );
 
   if (!displayMarkdown) {

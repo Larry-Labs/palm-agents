@@ -10,6 +10,8 @@ import {
 import { Fonts } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 
+import { withMarkdownTheme } from "../markdown-theme";
+
 const MARKDOWN_SELECTION_MENU_CONFIG = {
   copyAsMarkdown: { enabled: true },
   copyImageUrl: { enabled: true },
@@ -55,12 +57,10 @@ function handleMarkdownLinkPress(event: LinkPressEvent) {
 }
 
 function workspaceMarkdownStyle(theme: ReturnType<typeof useTheme>): MarkdownStyle {
-  return {
+  return withMarkdownTheme(theme, {
     blockquote: {
       backgroundColor: "rgba(95, 167, 255, 0.08)",
-      borderColor: "#5fa7ff",
       borderWidth: 2,
-      color: theme.text,
       fontFamily: Fonts.sans,
       fontSize: 14,
       gapWidth: 8,
@@ -69,18 +69,12 @@ function workspaceMarkdownStyle(theme: ReturnType<typeof useTheme>): MarkdownSty
       marginTop: 0,
     },
     code: {
-      backgroundColor: "rgba(255, 255, 255, 0.08)",
-      borderColor: "rgba(255, 255, 255, 0.12)",
-      color: "#D7E0EA",
       fontFamily: Fonts.monoMedium,
       fontSize: 13,
     },
     codeBlock: {
-      backgroundColor: theme.backgroundSelected,
-      borderColor: "rgba(132, 145, 165, 0.25)",
       borderRadius: 8,
       borderWidth: 1,
-      color: theme.text,
       fontFamily: Fonts.mono,
       fontSize: 13,
       lineHeight: 19,
@@ -149,29 +143,21 @@ function workspaceMarkdownStyle(theme: ReturnType<typeof useTheme>): MarkdownSty
     inlineImage: {
       size: 18,
     },
-    inlineMath: {
-      color: "#D7E0EA",
-    },
     link: {
-      color: "#5fa7ff",
       fontFamily: Fonts.sans,
       underline: false,
     },
     list: {
-      color: theme.text,
       fontFamily: Fonts.sans,
       fontSize: 14,
       gapWidth: 8,
       lineHeight: 21,
-      markerColor: theme.textSecondary,
       markerMinWidth: 14,
       marginBottom: 8,
       marginLeft: 16,
       marginTop: 0,
     },
     math: {
-      backgroundColor: "rgba(255, 255, 255, 0.06)",
-      color: theme.text,
       fontSize: 14,
       marginBottom: 10,
       marginTop: 4,
@@ -191,44 +177,27 @@ function workspaceMarkdownStyle(theme: ReturnType<typeof useTheme>): MarkdownSty
       fontFamily: Fonts.sansSemiBold,
       fontWeight: "normal",
     },
-    strikethrough: {
-      color: theme.textSecondary,
-    },
     table: {
-      borderColor: "rgba(132, 145, 165, 0.3)",
       borderRadius: 8,
       borderWidth: 1,
       cellPaddingHorizontal: 10,
       cellPaddingVertical: 8,
-      color: theme.text,
       fontFamily: Fonts.sans,
       fontSize: 13,
-      headerBackgroundColor: "rgba(255, 255, 255, 0.1)",
       headerFontFamily: Fonts.sansSemiBold,
-      headerTextColor: theme.text,
       lineHeight: 19,
       marginBottom: 10,
       marginTop: 2,
-      rowEvenBackgroundColor: "rgba(255, 255, 255, 0.03)",
-      rowOddBackgroundColor: "rgba(255, 255, 255, 0.055)",
     },
     taskList: {
-      borderColor: "rgba(132, 145, 165, 0.55)",
       checkboxBorderRadius: 4,
       checkboxSize: 18,
-      checkedColor: "#5fa7ff",
       checkedStrikethrough: true,
-      checkedTextColor: theme.textSecondary,
-      checkmarkColor: theme.background,
     },
     thematicBreak: {
-      color: "rgba(132, 145, 165, 0.24)",
       height: 1,
       marginBottom: 12,
       marginTop: 8,
     },
-    underline: {
-      color: theme.text,
-    },
-  };
+  });
 }
