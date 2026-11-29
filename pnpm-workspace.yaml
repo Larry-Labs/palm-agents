@@ -16,6 +16,7 @@ nodeLinker: hoisted
 
 patchedDependencies:
   react-native-enriched-markdown@1.0.2: patches/react-native-enriched-markdown@1.0.2.patch
+  react-native-keyboard-controller@1.22.4: patches/react-native-keyboard-controller@1.22.4.patch
 
 minimumReleaseAge: 0
 

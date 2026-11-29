@@ -18,10 +18,12 @@ export function TurnActivityRow({
   activity,
   onMessageCopied,
   onOpenMarkdownAttachment,
+  onToggle,
 }: {
   activity: TurnActivity;
   onMessageCopied?: () => void;
   onOpenMarkdownAttachment?: (target: WorkspaceMarkdownPreviewTarget) => void;
+  onToggle: (opening: boolean) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
   const { entries } = activity;
@@ -39,7 +41,8 @@ export function TurnActivityRow({
         <Disclosure
           alignLabelToContent
           expanded={expanded}
-          onPress={() => setExpanded(!expanded)}
+          onPress={() => setExpanded((current) => !current)}
+          onToggle={onToggle}
           label={heading ? t("{0} · View activity", heading) : t("View activity")}
         />
       ) : heading ? (
@@ -51,7 +54,7 @@ export function TurnActivityRow({
         <View style={styles.body}>
           {entries.map((entry) => {
             if (entry.type === "commands") {
-              return <CommandGroup key={entry.id} commands={entry.commands} />;
+              return <CommandGroup key={entry.id} commands={entry.commands} onToggle={onToggle} />;
             }
             const { message } = entry;
             return message.details?.attachments ? (
@@ -81,7 +84,13 @@ export function TurnActivityRow({
   );
 }
 
-function CommandGroup({ commands }: { commands: ChatMessage[] }) {
+function CommandGroup({
+  commands,
+  onToggle,
+}: {
+  commands: ChatMessage[];
+  onToggle: (opening: boolean) => void;
+}) {
   const [expanded, setExpanded] = useState(false);
   const running = commands.some((command) => command.state === "streaming");
 
@@ -91,7 +100,8 @@ function CommandGroup({ commands }: { commands: ChatMessage[] }) {
         expanded={expanded}
         icon="terminal"
         label={t(running ? "Running commands" : "Ran commands")}
-        onPress={() => setExpanded(!expanded)}
+        onPress={() => setExpanded((current) => !current)}
+        onToggle={onToggle}
       />
       {expanded ? (
         <View style={styles.commands}>
@@ -112,12 +122,14 @@ function Disclosure({
   icon,
   label,
   onPress,
+  onToggle,
 }: {
   alignLabelToContent?: boolean;
   expanded: boolean;
   icon?: "terminal";
   label: string;
   onPress: () => void;
+  onToggle: (opening: boolean) => void;
 }) {
   const theme = useTheme();
   return (
@@ -125,7 +137,11 @@ function Disclosure({
       accessibilityRole="button"
       accessibilityState={{ expanded }}
       hitSlop={icon ? 6 : 4}
-      onPress={onPress}
+      onTouchStart={(event) => event.stopPropagation()}
+      onPress={() => {
+        onToggle(!expanded);
+        onPress();
+      }}
       style={({ pressed }) => [
         styles.disclosure,
         alignLabelToContent && styles.processDisclosure,

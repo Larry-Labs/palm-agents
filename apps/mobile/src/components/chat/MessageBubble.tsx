@@ -34,6 +34,7 @@ import { hapticSelection } from "@/lib/haptics";
 import { PromptMarkdownText } from "./PromptMarkdownText";
 import { ProtocolActivityCard } from "./ProtocolActivityCard";
 import { CodeWrapToggle } from "./code-wrap-toggle";
+import { withMarkdownTheme } from "./markdown-theme";
 import { messageSegmentRenderKey } from "./message-segment-key";
 import {
   messageCodeContentForRender,
@@ -50,6 +51,14 @@ const SHIKI_CODE_BLOCK_LINE_HEIGHT = 16;
 const SHIKI_MAX_HIGHLIGHT_LENGTH = 8000;
 const SHIKI_THEME = "github-dark-default";
 const SHIKI_LIGHT_THEME = "github-light-default";
+const SHIKI_DARK_COLOR_REPLACEMENTS = {
+  "#8b949e": "#b0b7c0",
+};
+const SHIKI_LIGHT_COLOR_REPLACEMENTS = {
+  "#6e7781": "#535d69",
+  "#8250df": "#6338a1",
+  "#cf222e": "#a01222",
+};
 const SHIKI_FALLBACK_LANGUAGE = "text";
 const MARKDOWN_ATTACHMENT_EXTENSIONS = new Set(["markdown", "md", "mdx"]);
 const IMAGE_ATTACHMENT_EXTENSIONS = new Set(["gif", "heic", "heif", "jpg", "jpeg", "png", "webp"]);
@@ -198,13 +207,11 @@ export const MessageBubble = memo(function MessageBubble({
     return () => clearTimeout(timer);
   }, [isCopied]);
 
-  const assistantMarkdownStyle = useMemo<MarkdownStyle>(
-    () => ({
+  const assistantMarkdownStyle = useMemo<MarkdownStyle>(() => {
+    return withMarkdownTheme(theme, {
       blockquote: {
         backgroundColor: "rgba(95, 167, 255, 0.08)",
-        borderColor: "#5fa7ff",
         borderWidth: 2,
-        color: theme.text,
         fontFamily: Fonts.sans,
         fontSize: 14,
         gapWidth: 8,
@@ -213,18 +220,12 @@ export const MessageBubble = memo(function MessageBubble({
         marginTop: 0,
       },
       code: {
-        backgroundColor: theme.subtle,
-        borderColor: theme.border,
-        color: theme.text,
         fontFamily: Fonts.monoMedium,
         fontSize: 13,
       },
       codeBlock: {
-        backgroundColor: theme.backgroundSelected,
-        borderColor: "rgba(132, 145, 165, 0.25)",
         borderRadius: 8,
         borderWidth: 1,
-        color: theme.text,
         fontFamily: Fonts.mono,
         fontSize: 13,
         lineHeight: 19,
@@ -255,20 +256,14 @@ export const MessageBubble = memo(function MessageBubble({
         marginTop: 8,
       },
       link: {
-        color: theme.link,
         fontFamily: Fonts.sans,
         underline: false,
       },
-      inlineMath: {
-        color: theme.text,
-      },
       list: {
-        color: theme.text,
         fontFamily: Fonts.sans,
         fontSize: 14,
         gapWidth: 8,
         lineHeight: 21,
-        markerColor: theme.textSecondary,
         markerMinWidth: 14,
         marginBottom: 8,
         marginLeft: 16,
@@ -284,7 +279,6 @@ export const MessageBubble = memo(function MessageBubble({
       },
       math: {
         backgroundColor: "transparent",
-        color: theme.text,
         fontSize: 16,
         marginBottom: 8,
         marginTop: 4,
@@ -294,16 +288,8 @@ export const MessageBubble = memo(function MessageBubble({
         fontFamily: Fonts.sansSemiBold,
         fontWeight: "normal",
       },
-    }),
-    [
-      theme.backgroundSelected,
-      theme.text,
-      theme.textSecondary,
-      theme.subtle,
-      theme.border,
-      theme.link,
-    ],
-  );
+    });
+  }, [theme]);
 
   if (isProtocolActivity(message)) {
     return (
@@ -490,11 +476,7 @@ function MessageFooter({
 
   return (
     <View style={[styles.messageFooter, isUser && styles.userMessageFooter]}>
-      <ThemedText
-        type="code"
-        themeColor={isUser ? undefined : "textSecondary"}
-        style={[styles.timestamp, isUser && styles.userTimestamp]}
-      >
+      <ThemedText type="code" themeColor="textSecondary" style={isUser && styles.userTimestamp}>
         {timestamp}
       </ThemedText>
       <Pressable
@@ -888,7 +870,12 @@ function MarkdownAttachmentCard({
         <ThemedText type="smallBold" style={styles.messageDocumentName} numberOfLines={1}>
           {attachment.name ?? fileNameFromPath(attachment.path)}
         </ThemedText>
-        <ThemedText type="code" style={styles.messageDocumentMeta} numberOfLines={1}>
+        <ThemedText
+          type="code"
+          themeColor="textSecondary"
+          style={styles.messageDocumentMeta}
+          numberOfLines={1}
+        >
           {t("Document ·")}
           {extension}
         </ThemedText>
@@ -1117,7 +1104,7 @@ export const HighlightedCodeBlock = memo(function HighlightedCodeBlock({
           <NativeText
             allowFontScaling={false}
             maxFontSizeMultiplier={1}
-            style={[styles.codeBlockLanguage, { color: theme.textSecondary }]}
+            style={[styles.codeBlockLanguage, { color: theme.textSecondaryStrong }]}
           >
             {language}
           </NativeText>
@@ -1227,6 +1214,7 @@ async function getHighlightedCodeTokens(code: string, language: string, isDark: 
   return highlighter.codeToTokens(code, {
     lang: language,
     theme: isDark ? SHIKI_THEME : SHIKI_LIGHT_THEME,
+    colorReplacements: isDark ? SHIKI_DARK_COLOR_REPLACEMENTS : SHIKI_LIGHT_COLOR_REPLACEMENTS,
   }).tokens;
 }
 
@@ -1376,12 +1364,10 @@ const styles = StyleSheet.create((theme) => ({
     minWidth: 0,
   },
   messageDocumentName: {
-    color: theme.text,
     fontSize: 13,
     lineHeight: 18,
   },
   messageDocumentMeta: {
-    color: theme.textSecondary,
     fontSize: 11,
     lineHeight: 15,
   },
@@ -1396,13 +1382,11 @@ const styles = StyleSheet.create((theme) => ({
     paddingHorizontal: 10,
   },
   messageDocumentOpenLabel: {
-    color: theme.text,
     fontSize: 12,
     lineHeight: 16,
   },
   assistantLabel: {
     marginBottom: Spacing.one,
-    opacity: 0.7,
   },
   activityReplyLabel: {
     marginBottom: 0,
@@ -1416,11 +1400,7 @@ const styles = StyleSheet.create((theme) => ({
   userMessageFooter: {
     alignSelf: "flex-end",
   },
-  timestamp: {
-    opacity: 0.55,
-  },
   userTimestamp: {
-    color: theme.textSecondary,
     fontSize: 10,
   },
   copyButton: {

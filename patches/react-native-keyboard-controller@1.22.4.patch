@@ -1,0 +1,36 @@
+diff --git a/src/components/KeyboardChatScrollView/index.tsx b/src/components/KeyboardChatScrollView/index.tsx
+index 554b38c07a8eb534a35edcced685d97d8e5c8a40..ccd2cdf0239809af24daa632d87cd8e28ef8524b 100644
+--- a/src/components/KeyboardChatScrollView/index.tsx
++++ b/src/components/KeyboardChatScrollView/index.tsx
+@@ -2,6 +2,8 @@ import React, { forwardRef, useCallback, useMemo } from "react";
+ import { StyleSheet } from "react-native";
+ import {
+   makeMutable,
++  scrollTo,
++  useAnimatedReaction,
+   useAnimatedRef,
+   useAnimatedStyle,
+   useDerivedValue,
+@@ -93,3 +95,14 @@ const KeyboardChatScrollView: React.ForwardRefExoticComponent<
++    // Dispatch each keyboard offset once. A native contentOffset prop can be
++    // reapplied by Fabric on a later content layout, after the user scrolls.
++    useAnimatedReaction(
++      () => contentOffsetY?.value,
++      (offset, previous) => {
++        if (offset !== undefined && previous !== null && offset !== previous) {
++          scrollTo(scrollViewRef, 0, offset, false);
++        }
++      },
++    );
++
+     useEndVisible({
+       scroll,
+       layout,
+@@ -159,7 +172,6 @@ const KeyboardChatScrollView: React.ForwardRefExoticComponent<
+             applyWorkaroundForContentInsetHitTestBug
+           }
+           bottomPadding={totalPadding}
+-          contentOffsetY={contentOffsetY}
+           inverted={inverted}
+           scrollIndicatorPadding={indicatorPadding}
+           ScrollViewComponent={ScrollViewComponent}

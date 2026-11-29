@@ -17,6 +17,8 @@ import { getThreadMessageDetail, resolveApproval } from "@/lib/codex-relay-api";
 import { hapticSelection, hapticSuccess, hapticWarning } from "@/lib/haptics";
 import { markMessageApprovalResolvedState } from "@/lib/server-state";
 
+import { withMarkdownTheme } from "./markdown-theme";
+
 const INLINE_PATCH_LINE_LIMIT = 48;
 
 export function ProtocolActivityCard({
@@ -811,7 +813,7 @@ function planMarkdownStyle(
   const bodySize = 14;
   const bodyLineHeight = 21;
   const headingColor = theme.text;
-  return {
+  return withMarkdownTheme(theme, {
     paragraph: {
       color: theme.text,
       fontFamily: Fonts.sans,
@@ -845,30 +847,22 @@ function planMarkdownStyle(
       marginTop: isDetail ? 8 : 3,
     },
     list: {
-      color: theme.text,
       fontFamily: Fonts.sans,
       fontSize: bodySize,
       gapWidth: 8,
       lineHeight: bodyLineHeight,
-      markerColor: theme.textSecondary,
       markerMinWidth: 14,
       marginBottom: isDetail ? 8 : 6,
       marginLeft: 16,
       marginTop: 0,
     },
     code: {
-      backgroundColor: theme.subtle,
-      borderColor: theme.border,
-      color: theme.text,
       fontFamily: Fonts.monoMedium,
       fontSize: 13,
     },
     codeBlock: {
-      backgroundColor: theme.backgroundSelected,
-      borderColor: "rgba(132, 145, 165, 0.25)",
       borderRadius: 8,
       borderWidth: 1,
-      color: theme.text,
       fontFamily: Fonts.mono,
       fontSize: 13,
       lineHeight: 19,
@@ -876,7 +870,6 @@ function planMarkdownStyle(
       padding: 10,
     },
     link: {
-      color: "#5fa7ff",
       fontFamily: Fonts.sans,
       underline: false,
     },
@@ -887,9 +880,7 @@ function planMarkdownStyle(
     },
     blockquote: {
       backgroundColor: "rgba(95, 167, 255, 0.08)",
-      borderColor: "#5fa7ff",
       borderWidth: 2,
-      color: theme.text,
       fontFamily: Fonts.sans,
       fontSize: bodySize,
       gapWidth: 8,
@@ -897,7 +888,7 @@ function planMarkdownStyle(
       marginBottom: isDetail ? 10 : 8,
       marginTop: 0,
     },
-  };
+  });
 }
 
 function exitStatus(message: ChatMessage) {

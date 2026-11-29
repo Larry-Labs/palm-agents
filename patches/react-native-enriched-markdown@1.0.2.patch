@@ -9,3 +9,35 @@ diff --git a/ios/input/EnrichedMarkdownTextInput.mm b/ios/input/EnrichedMarkdown
 +    [self updatePlaceholderVisibility];
      return;
    }
+diff --git a/ios/views/TableContainerView.m b/ios/views/TableContainerView.m
+--- a/ios/views/TableContainerView.m
++++ b/ios/views/TableContainerView.m
+@@ -439,3 +439,27 @@
+     rowData.backgroundColor = [self backgroundColorForRowIsHeader:isHeaderRow bodyRowIndex:bodyRowIndex];
+-    rowData.cellTexts = [self attributedTextsForRow:rowCells];
++    NSArray<NSAttributedString *> *cellTexts = [self attributedTextsForRow:rowCells];
++    NSMutableArray<NSAttributedString *> *drawingTexts = [NSMutableArray arrayWithCapacity:cellTexts.count];
++    for (NSAttributedString *text in cellTexts) {
++      NSRange fullRange = NSMakeRange(0, text.length);
++      __block BOOL hasLink = NO;
++      [text enumerateAttribute:NSLinkAttributeName
++                        inRange:fullRange
++                        options:0
++                     usingBlock:^(id value, NSRange range, BOOL *stop) {
++                       if (value) {
++                         hasLink = YES;
++                         *stop = YES;
++                       }
++                     }];
++      if (hasLink) {
++        // UIKit otherwise substitutes system blue when drawing NSLink. Keep
++        // linkURL for tap handling and preserve the original text for export.
++        NSMutableAttributedString *drawingText = [text mutableCopy];
++        [drawingText removeAttribute:NSLinkAttributeName range:fullRange];
++        [drawingTexts addObject:drawingText];
++      } else {
++        [drawingTexts addObject:text];
++      }
++    }
++    rowData.cellTexts = drawingTexts;
+     [rowDataArray addObject:rowData];

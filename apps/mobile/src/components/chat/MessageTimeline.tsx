@@ -3,6 +3,7 @@ import { t } from "../../i18n";
 import type { ChatMessage } from "codex-relay/api-schema";
 import {
   type LegendListRef,
+  type LegendListMetrics,
   type LegendListRenderItemProps,
   type MaintainScrollAtEndOptions,
   type MaintainVisibleContentPositionConfig,
@@ -40,9 +41,12 @@ const MAINTAIN_SCROLL_AT_END: MaintainScrollAtEndOptions = {
   animated: false,
   on: {
     dataChange: true,
-    itemLayout: true,
     layout: true,
   },
+};
+const MAINTAIN_SCROLL_AT_END_WHILE_RUNNING: MaintainScrollAtEndOptions = {
+  ...MAINTAIN_SCROLL_AT_END,
+  on: { ...MAINTAIN_SCROLL_AT_END.on, itemLayout: true },
 };
 const MAINTAIN_VISIBLE_CONTENT_POSITION: MaintainVisibleContentPositionConfig<TimelineRow> = {
   data: false,
@@ -54,6 +58,14 @@ const TIMELINE_LOADING_EXIT = FadeOut.duration(120).easing(Easing.out(Easing.cub
 const SCROLL_TO_END_ENTER = FadeIn.duration(140).easing(Easing.out(Easing.cubic));
 const SCROLL_TO_END_EXIT = FadeOut.duration(120).easing(Easing.out(Easing.cubic));
 const TIMELINE_CONTENT_SETTLE_OFFSET = 10;
+
+type ActivityViewport = {
+  timelineKey: string;
+  lastPromptId?: string;
+  topPadding: number;
+  minHeight?: number;
+  holdScrollPosition: boolean;
+};
 
 export function MessageTimeline({
   bottomAccessoryHeight = 0,
@@ -81,10 +93,18 @@ export function MessageTimeline({
   const theme = useTheme();
   const listRef = useRef<LegendListRef | null>(null);
   const removeAtEndListenerRef = useRef<(() => void) | null>(null);
+  const contentHeightRef = useRef(0);
+  const footerHeightRef = useRef(0);
   const { bottom } = useSafeAreaInsets();
   const rows = useMemo(() => buildTimelineRows(messages, isRunning), [messages, isRunning]);
   const timelineKey = threadId ?? "no-thread";
+  const lastPromptId = messages.findLast((message) => message.role === "user")?.id;
   const [isAtEnd, setIsAtEnd] = useState(true);
+  const [activityViewport, setActivityViewport] = useState<ActivityViewport>();
+  const heldViewport =
+    activityViewport?.timelineKey === timelineKey && activityViewport.lastPromptId === lastPromptId
+      ? activityViewport
+      : undefined;
   const [settledTimelineKey, setSettledTimelineKey] = useState<string | undefined>(undefined);
   const extraContentPadding = useSharedValue(0);
   const contentRevealProgress = useSharedValue(0);
@@ -106,6 +126,7 @@ export function MessageTimeline({
   useEffect(() => {
     setIsAtEnd(true);
     setSettledTimelineKey(undefined);
+    setActivityViewport(undefined);
   }, [timelineKey]);
 
   useEffect(
@@ -144,11 +165,59 @@ export function MessageTimeline({
     });
   }, [contentRevealProgress, showLoadingConversation]);
 
+  const holdActivityViewport = useCallback(
+    (activityId: string, opening: boolean) => {
+      const list = listRef.current?.getState();
+      if (!list) {
+        return;
+      }
+      const contentHeight = contentHeightRef.current;
+      const lastIndex = list.data.length - 1;
+      const rowsHeight = list.positionAtIndex(lastIndex) + list.sizeAtIndex(lastIndex);
+      const topPadding =
+        contentHeight <= list.scrollLength + 1 && Number.isFinite(rowsHeight)
+          ? Math.max(0, contentHeight - rowsHeight - footerHeightRef.current - Spacing.two * 2)
+          : 0;
+      const activityIndex = list.indexByKey(`activity:${activityId}`);
+      const activityHeight = activityIndex === undefined ? 0 : list.sizeAtIndex(activityIndex);
+      const viewportEnd = Math.max(0, list.scroll) + list.scrollLength;
+      // Preserve the scroll range only when a collapse could clamp the offset.
+      const minHeight =
+        !opening && viewportEnd + activityHeight > contentHeight
+          ? Math.min(contentHeight, viewportEnd)
+          : undefined;
+      if (!isRunning && topPadding === 0 && minHeight === undefined) {
+        return;
+      }
+      setActivityViewport((current) => {
+        const previous =
+          current?.timelineKey === timelineKey && current.lastPromptId === lastPromptId
+            ? current
+            : undefined;
+        return {
+          timelineKey,
+          lastPromptId,
+          holdScrollPosition: true,
+          // A short conversation has extra space above its first row. Keep it while reading.
+          topPadding: previous?.topPadding ?? topPadding,
+          minHeight: minHeight ?? previous?.minHeight,
+        };
+      });
+    },
+    [isRunning, lastPromptId, timelineKey],
+  );
+  const handleContentSizeChange = useCallback((_width: number, height: number) => {
+    contentHeightRef.current = height;
+  }, []);
+  const handleListMetricsChange = useCallback(({ footerSize }: LegendListMetrics) => {
+    footerHeightRef.current = footerSize;
+  }, []);
   const renderMessage = useCallback(
     ({ item, index }: LegendListRenderItemProps<TimelineRow>) =>
       item.type === "activity" ? (
         <TurnActivityRow
           activity={item.activity}
+          onToggle={(opening) => holdActivityViewport(item.activity.id, opening)}
           onMessageCopied={onMessageCopied}
           onOpenMarkdownAttachment={onOpenMarkdownAttachment}
         />
@@ -167,7 +236,14 @@ export function MessageTimeline({
           onOpenMarkdownAttachment={onOpenMarkdownAttachment}
         />
       ),
-    [isRunning, onMessageCopied, onMessageRewind, onOpenMarkdownAttachment, rows],
+    [
+      holdActivityViewport,
+      isRunning,
+      onMessageCopied,
+      onMessageRewind,
+      onOpenMarkdownAttachment,
+      rows,
+    ],
   );
   const handleTimelineLoad = useCallback(() => {
     requestAnimationFrame(() => {
@@ -187,7 +263,18 @@ export function MessageTimeline({
   }, []);
   const handleScrollToEnd = useCallback(() => {
     hapticSelection();
-    void listRef.current?.scrollToEnd({ animated: true }).catch(() => undefined);
+    setActivityViewport(undefined);
+    const list = listRef.current;
+    requestAnimationFrame(() => {
+      if (list && listRef.current === list) {
+        void list.scrollToEnd({ animated: true }).catch(() => undefined);
+      }
+    });
+  }, []);
+  const handleScrollBeginDrag = useCallback(() => {
+    setActivityViewport((current) =>
+      current?.holdScrollPosition ? { ...current, holdScrollPosition: false } : current,
+    );
   }, []);
 
   return (
@@ -206,7 +293,7 @@ export function MessageTimeline({
             <KeyboardAwareLegendList
               key={timelineKey}
               ref={handleListRef}
-              alignItemsAtEnd
+              alignItemsAtEnd={!heldViewport?.topPadding && !heldViewport?.minHeight}
               automaticallyAdjustContentInsets={false}
               contentInsetAdjustmentBehavior="never"
               contentInsetEndAdjustment={extraContentPadding}
@@ -223,15 +310,32 @@ export function MessageTimeline({
                   : messageKeyExtractor(row.message)
               }
               renderItem={renderMessage}
-              contentContainerStyle={styles.content}
+              contentContainerStyle={[
+                styles.content,
+                heldViewport?.topPadding || heldViewport?.minHeight
+                  ? {
+                      minHeight: heldViewport.minHeight,
+                      paddingTop: Spacing.two + heldViewport.topPadding,
+                    }
+                  : undefined,
+              ]}
               keyboardDismissMode="interactive"
               keyboardLiftBehavior="whenAtEnd"
               keyboardOffset={bottom - 24}
               keyboardShouldPersistTaps="handled"
-              maintainScrollAtEnd={MAINTAIN_SCROLL_AT_END}
+              // A disclosure changes row height while the reader is looking at that row.
+              maintainScrollAtEnd={
+                !heldViewport?.holdScrollPosition &&
+                (isRunning ? MAINTAIN_SCROLL_AT_END_WHILE_RUNNING : MAINTAIN_SCROLL_AT_END)
+              }
               maintainScrollAtEndThreshold={MAINTAIN_SCROLL_AT_END_THRESHOLD}
-              maintainVisibleContentPosition={MAINTAIN_VISIBLE_CONTENT_POSITION}
+              maintainVisibleContentPosition={
+                !heldViewport?.topPadding && MAINTAIN_VISIBLE_CONTENT_POSITION
+              }
+              onContentSizeChange={handleContentSizeChange}
               onLoad={handleTimelineLoad}
+              onMetricsChange={handleListMetricsChange}
+              onScrollBeginDrag={handleScrollBeginDrag}
               recycleItems={false}
               scrollEventThrottle={48}
               showsVerticalScrollIndicator={false}
